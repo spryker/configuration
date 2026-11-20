@@ -84,6 +84,15 @@ class GetConfigurationValueClientTest extends Unit
         $this->mockStorageReader(static::TEST_SETTINGS_MAP, []);
     }
 
+    /**
+     * The tests resolve against a fixture settings map, and the static caches outlive the test: without the reset, a
+     * later test of the same process resolves its settings against this fixture.
+     */
+    protected function _after(): void
+    {
+        $this->clearStaticCaches();
+    }
+
     public function testGetConfigurationValueReturnsStoredGlobalValue(): void
     {
         // Arrange

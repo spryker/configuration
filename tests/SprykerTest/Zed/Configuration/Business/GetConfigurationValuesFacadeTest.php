@@ -38,11 +38,16 @@ class GetConfigurationValuesFacadeTest extends Unit
 
     protected function _before(): void
     {
-        $settingCache = new ReflectionProperty(AbstractConfigurationValueResolver::class, 'settingCache');
-        $settingCache->setValue(null, null);
+        $this->clearStaticCaches();
+    }
 
-        $resolvedValueCache = new ReflectionProperty(AbstractConfigurationValueResolver::class, 'resolvedValueCache');
-        $resolvedValueCache->setValue(null, []);
+    /**
+     * The tests resolve against a fixture schema, and the static caches outlive the test: without the reset, a later
+     * test of the same process resolves its settings against this fixture.
+     */
+    protected function _after(): void
+    {
+        $this->clearStaticCaches();
     }
 
     public function testGetConfigurationValuesReturnsDefaultsForAllMatchingKeys(): void
@@ -201,5 +206,11 @@ class GetConfigurationValuesFacadeTest extends Unit
         $entity->setScopeIdentifier($scopeIdentifier);
         $entity->setValue($value);
         $entity->save();
+    }
+
+    protected function clearStaticCaches(): void
+    {
+        (new ReflectionProperty(AbstractConfigurationValueResolver::class, 'settingCache'))->setValue(null, null);
+        (new ReflectionProperty(AbstractConfigurationValueResolver::class, 'resolvedValueCache'))->setValue(null, []);
     }
 }
