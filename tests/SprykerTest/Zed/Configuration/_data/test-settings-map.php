@@ -42,6 +42,14 @@ return [
         'scopes' => ['global'],
         'constraints' => [],
     ],
+    'CATALOG_EMAIL_NOTIFICATIONS_WEBHOOK_SECRET' => [
+        'type' => 'string',
+        'default_value' => null,
+        'secret' => true,
+        'storefront' => false,
+        'scopes' => ['global'],
+        'constraints' => [],
+    ],
     'catalog:general:display:description' => [
         'type' => 'text',
         'default_value' => '',

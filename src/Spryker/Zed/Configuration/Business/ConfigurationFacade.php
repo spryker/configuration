@@ -9,6 +9,8 @@ namespace Spryker\Zed\Configuration\Business;
 
 use Generated\Shared\Transfer\ConfigurationFileUploadCollectionRequestTransfer;
 use Generated\Shared\Transfer\ConfigurationFileUploadCollectionResponseTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCollectionTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationSettingValueCollectionTransfer;
 use Generated\Shared\Transfer\ConfigurationSettingValuesCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationSyncResponseTransfer;
@@ -72,6 +74,19 @@ class ConfigurationFacade extends AbstractFacade implements ConfigurationFacadeI
         return $this->getFactory()
             ->createConfigurationSchemaProvider()
             ->getAllSettingTransfers();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @api
+     */
+    public function getConfigurationSettingCollection(
+        ConfigurationSettingCriteriaTransfer $configurationSettingCriteriaTransfer,
+    ): ConfigurationSettingCollectionTransfer {
+        return $this->getFactory()
+            ->createConfigurationReader()
+            ->getConfigurationSettingCollection($configurationSettingCriteriaTransfer);
     }
 
     /**

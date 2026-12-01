@@ -104,6 +104,26 @@
         <property name="settings" type="ConfigurationSetting[]" singular="setting"/>
     </transfer>
 
+    <transfer name="ConfigurationSettingCriteria" strict="true">
+        <property name="configurationSettingConditions" type="ConfigurationSettingConditions"/>
+        <property name="sortCollection" type="Sort[]" singular="sort"/>
+        <property name="pagination" type="Pagination"/>
+    </transfer>
+
+    <transfer name="ConfigurationSettingConditions" strict="true">
+        <property name="settingKeys" type="string[]" singular="settingKey"/>
+    </transfer>
+
+    <transfer name="Sort">
+        <property name="field" type="string"/>
+        <property name="isAscending" type="bool"/>
+    </transfer>
+
+    <transfer name="Pagination">
+        <property name="limit" type="int"/>
+        <property name="offset" type="int"/>
+    </transfer>
+
     <transfer name="ConfigurationScopeCollection" strict="true">
         <property name="scopes" type="ConfigurationScope[]" singular="scope"/>
     </transfer>

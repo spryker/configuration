@@ -7,6 +7,8 @@
 
 namespace Spryker\Zed\Configuration\Business\Reader;
 
+use Generated\Shared\Transfer\ConfigurationSettingCollectionTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationValueRequestTransfer;
 
 interface ConfigurationReaderInterface
@@ -17,4 +19,8 @@ interface ConfigurationReaderInterface
      * @return array<string, mixed>
      */
     public function getConfigurationValues(ConfigurationValueRequestTransfer $configurationValueRequestTransfer): array;
+
+    public function getConfigurationSettingCollection(
+        ConfigurationSettingCriteriaTransfer $configurationSettingCriteriaTransfer,
+    ): ConfigurationSettingCollectionTransfer;
 }

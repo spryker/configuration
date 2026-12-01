@@ -7,6 +7,8 @@
 
 namespace Spryker\Zed\Configuration\Business\Reader;
 
+use Generated\Shared\Transfer\ConfigurationSettingCollectionTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationValueRequestTransfer;
 use Spryker\Shared\Configuration\Encryptor\ConfigurationValueEncryptorInterface;
 use Spryker\Shared\Configuration\Reader\AbstractConfigurationValueResolver;
@@ -53,6 +55,25 @@ class ConfigurationReader extends AbstractConfigurationValueResolver implements 
         $configurationValueRequestTransfer = $this->executeValueRequestExpanderPlugins($configurationValueRequestTransfer);
 
         return parent::getConfigurationValues($configurationValueRequestTransfer);
+    }
+
+    public function getConfigurationSettingCollection(
+        ConfigurationSettingCriteriaTransfer $configurationSettingCriteriaTransfer,
+    ): ConfigurationSettingCollectionTransfer {
+        $configurationSettingCollectionTransfer = new ConfigurationSettingCollectionTransfer();
+        $settingKeys = $configurationSettingCriteriaTransfer->getConfigurationSettingConditionsOrFail()->getSettingKeys();
+
+        foreach (array_unique($settingKeys) as $settingKey) {
+            $configurationSettingTransfer = $this->findConfigurationSetting($settingKey);
+
+            if ($configurationSettingTransfer === null) {
+                continue;
+            }
+
+            $configurationSettingCollectionTransfer->addSetting($configurationSettingTransfer);
+        }
+
+        return $configurationSettingCollectionTransfer;
     }
 
     protected function fetchRawValue(string $key, string $scope, ?string $scopeIdentifier = null): ?string

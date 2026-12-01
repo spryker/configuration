@@ -9,6 +9,8 @@ namespace Spryker\Zed\Configuration\Business;
 
 use Generated\Shared\Transfer\ConfigurationFileUploadCollectionRequestTransfer;
 use Generated\Shared\Transfer\ConfigurationFileUploadCollectionResponseTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCollectionTransfer;
+use Generated\Shared\Transfer\ConfigurationSettingCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationSettingValueCollectionTransfer;
 use Generated\Shared\Transfer\ConfigurationSettingValuesCriteriaTransfer;
 use Generated\Shared\Transfer\ConfigurationSyncResponseTransfer;
@@ -83,6 +85,21 @@ interface ConfigurationFacadeInterface
      * @return array<\Generated\Shared\Transfer\ConfigurationSettingTransfer>
      */
     public function getAllConfigurationSettings(): array;
+
+    /**
+     * Specification:
+     * - Requires `ConfigurationSettingCriteriaTransfer.configurationSettingConditions` to be set.
+     * - Looks up only the settings of `ConfigurationSettingConditionsTransfer.settingKeys` in the settings map of the merged configuration schema.
+     * - A setting key is the `static_key` of the setting when the schema defines one, otherwise its compound key (`feature:tab:group:setting`), the same key that `getConfigurationValue()` resolves.
+     * - Leaves out the keys that the settings map does not contain.
+     * - Does not apply `sortCollection` and `pagination`.
+     * - Returns `ConfigurationSettingCollectionTransfer` with one `ConfigurationSettingTransfer` per found key, with `key`, `type`, `defaultValue`, `isSecret`, `isStorefront`, `scopes`, `constraints` and `sanitizeXss`.
+     *
+     * @api
+     */
+    public function getConfigurationSettingCollection(
+        ConfigurationSettingCriteriaTransfer $configurationSettingCriteriaTransfer,
+    ): ConfigurationSettingCollectionTransfer;
 
     /**
      * Specification:
