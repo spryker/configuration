@@ -98,6 +98,8 @@ class ConfigurationDependencyProvider extends AbstractBundleDependencyProvider
      * - Returns a stack of plugins that provide scope identifiers for the Backoffice scope selector.
      * - Each plugin handles one scope type (e.g. store, locale) and returns its available identifiers.
      *
+     * @api
+     *
      * @return array<\Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationScopeIdentifierProviderPluginInterface>
      */
     protected function getScopeIdentifierProviderPlugins(): array
@@ -110,6 +112,8 @@ class ConfigurationDependencyProvider extends AbstractBundleDependencyProvider
      * - Returns a stack of plugins executed before configuration values are validated and persisted.
      * - Plugins can modify the request transfer (e.g. sanitize values, normalize data).
      *
+     * @api
+     *
      * @return array<\Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationValuePreSavePluginInterface>
      */
     protected function getConfigurationValuePreSavePlugins(): array
@@ -121,6 +125,8 @@ class ConfigurationDependencyProvider extends AbstractBundleDependencyProvider
      * Specification:
      * - Returns a stack of plugins executed after configuration values have been persisted.
      * - Plugins can enrich the response or trigger side effects (e.g. cache invalidation, notifications).
+     *
+     * @api
      *
      * @return array<\Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationValuePostSavePluginInterface>
      */
@@ -142,6 +148,8 @@ class ConfigurationDependencyProvider extends AbstractBundleDependencyProvider
      * Specification:
      * - Returns a stack of plugins that expand configuration value requests with scope context.
      * - Plugins add `ConfigurationScopeTransfer` objects (e.g. current store) to the request before scope resolution.
+     *
+     * @api
      *
      * @return array<\Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationValueRequestExpanderPluginInterface>
      */

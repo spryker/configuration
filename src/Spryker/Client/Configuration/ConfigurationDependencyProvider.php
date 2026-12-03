@@ -87,6 +87,8 @@ class ConfigurationDependencyProvider extends AbstractDependencyProvider
      * - Returns a stack of plugins that expand configuration value requests with scope context.
      * - Plugins add `ConfigurationScopeTransfer` objects (e.g. current store) to the request before scope resolution.
      *
+     * @api
+     *
      * @return array<\Spryker\Client\ConfigurationExtension\Dependency\Plugin\ConfigurationValueRequestExpanderPluginInterface>
      */
     protected function getConfigurationValueRequestExpanderPlugins(): array
