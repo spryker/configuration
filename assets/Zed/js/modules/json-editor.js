@@ -5,6 +5,16 @@
 
 'use strict';
 
+const TOKEN_TYPE = Object.freeze({
+    KEY: 'key',
+    STRING: 'string',
+    NUMBER: 'number',
+    BOOLEAN: 'boolean',
+    NULL: 'null',
+});
+const TOKEN_TYPES = Object.values(TOKEN_TYPE);
+const TOKEN_PATTERN = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false)\b|\b(null)\b|-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b/g;
+
 class JsonEditor {
     #editors = [];
 
@@ -25,11 +35,13 @@ class JsonEditor {
             return;
         }
 
-        this.#renderHighlighted(code, source.value);
+        const editor = { container, source, code, status, templates: this.#getTokenTemplates(container) };
+
+        this.#renderHighlighted(editor, source.value);
         this.#validateAndUpdateStatus(source.value, status);
 
         source.addEventListener('input', () => {
-            this.#renderHighlighted(code, source.value);
+            this.#renderHighlighted(editor, source.value);
             this.#validateAndUpdateStatus(source.value, status);
         });
 
@@ -51,17 +63,18 @@ class JsonEditor {
         });
 
         formatButton?.addEventListener('click', () => {
-            this.#format(source, code, status);
+            this.#format(editor);
         });
 
         collapseButton?.addEventListener('click', () => {
-            this.#minify(source, code, status);
+            this.#minify(editor);
         });
 
-        this.#editors.push({ container, source, code, status });
+        this.#editors.push(editor);
     }
 
-    #format(source, code, status) {
+    #format(editor) {
+        const { source, status } = editor;
         const raw = source.value;
 
         try {
@@ -71,14 +84,15 @@ class JsonEditor {
             source.value = formatted;
             source.dispatchEvent(new Event('change', { bubbles: true }));
 
-            this.#renderHighlighted(code, formatted);
+            this.#renderHighlighted(editor, formatted);
             this.#setStatus(status, 'valid');
         } catch (error) {
             this.#setStatus(status, 'invalid', error.message);
         }
     }
 
-    #minify(source, code, status) {
+    #minify(editor) {
+        const { source, status } = editor;
         const raw = source.value;
 
         try {
@@ -88,7 +102,7 @@ class JsonEditor {
             source.value = minified;
             source.dispatchEvent(new Event('change', { bubbles: true }));
 
-            this.#renderHighlighted(code, minified);
+            this.#renderHighlighted(editor, minified);
             this.#setStatus(status, 'valid');
         } catch (error) {
             this.#setStatus(status, 'invalid', error.message);
@@ -134,24 +148,64 @@ class JsonEditor {
         status.textContent = '';
     }
 
-    #renderHighlighted(code, raw) {
-        const escaped = this.#escapeHtml(raw);
+    #getTokenTemplates(container) {
+        const templates = {};
 
-        code.innerHTML = escaped
-            .replace(/"([^"\\]|\\.)*"\s*:/g, '<span class="json-key">$&</span>')
-            .replace(/:\s*"([^"\\]|\\.)*"/g, (match) => {
-                return ': <span class="json-string">' + match.slice(2) + '</span>';
-            })
-            .replace(/:\s*(-?\d+\.?\d*)/g, ': <span class="json-number">$1</span>')
-            .replace(/:\s*(true|false)/g, ': <span class="json-boolean">$1</span>')
-            .replace(/:\s*(null)/g, ': <span class="json-null">$1</span>');
+        container.querySelectorAll('template[data-json-token]').forEach((template) => {
+            templates[template.dataset.jsonToken] = template.content.firstElementChild;
+        });
+
+        const missing = TOKEN_TYPES.filter((type) => !templates[type]);
+
+        if (missing.length) {
+            console.error(
+                `JSON editor: no <template data-json-token> for ${missing.join(', ')}; these values are not highlighted.`,
+            );
+        }
+
+        return templates;
     }
 
-    #escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
+    #renderHighlighted({ code, templates }, raw) {
+        const fragment = document.createDocumentFragment();
+        let lastIndex = 0;
 
-        return div.innerHTML;
+        for (const match of raw.matchAll(TOKEN_PATTERN)) {
+            fragment.append(raw.slice(lastIndex, match.index), this.#createToken(match, templates));
+            lastIndex = match.index + match[0].length;
+        }
+
+        fragment.append(raw.slice(lastIndex));
+        code.replaceChildren(fragment);
+    }
+
+    #createToken([token, string, colon, boolean, nullValue], templates) {
+        const template = templates[this.#getTokenType(string, colon, boolean, nullValue)];
+
+        if (!template) {
+            return token;
+        }
+
+        const element = template.cloneNode(true);
+        element.textContent = token;
+
+        return element;
+    }
+
+    #getTokenType(string, colon, boolean, nullValue) {
+        if (string !== undefined) {
+            return colon ? TOKEN_TYPE.KEY : TOKEN_TYPE.STRING;
+        }
+
+        if (boolean !== undefined) {
+            return TOKEN_TYPE.BOOLEAN;
+        }
+
+        if (nullValue !== undefined) {
+            return TOKEN_TYPE.NULL;
+        }
+
+        return TOKEN_TYPE.NUMBER;
     }
 }
 document.addEventListener('DOMContentLoaded', () => {

@@ -26,5 +26,13 @@
              data-json-code
              contenteditable="{{ (isEditable is not defined or isEditable) ? 'true' : 'false' }}"
              spellcheck="false">{{ currentValue }}</div>
+
+        {% block jsonTokenTemplates %}
+            <template data-json-token="key"><span class="json-key"></span></template>
+            <template data-json-token="string"><span class="json-string"></span></template>
+            <template data-json-token="number"><span class="json-number"></span></template>
+            <template data-json-token="boolean"><span class="json-boolean"></span></template>
+            <template data-json-token="null"><span class="json-null"></span></template>
+        {% endblock %}
     </div>
 {% endif %}
