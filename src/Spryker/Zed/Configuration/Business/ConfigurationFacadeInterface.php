@@ -108,7 +108,8 @@ interface ConfigurationFacadeInterface
      * - Encrypts values for settings marked as `secret` before persistence.
      * - Persists valid values to `spy_configuration_value`, skips invalid ones.
      * - Processes `ConfigurationValueDeletionTransfer` entries to delete scope-specific overrides (revert to default).
-     * - Invalidates the in-memory cache for each saved or deleted key.
+     * - Invalidates the in-memory cache for each saved or deleted key, before the post-save plugins run, so that the next read in the same process (also in a post-save plugin) returns the new value.
+     * - Clears the in-memory cache when the save fails with an exception, and throws the exception again, so that the next read does not return a value that was rolled back.
      * - Executes `ConfigurationValuePostSavePluginInterface` plugin stack after persistence.
      * - Returns `ConfigurationValueCollectionResponseTransfer` with `isSuccess`, `savedCount`, and per-key `ConfigurationErrorTransfer` errors.
      *

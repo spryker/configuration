@@ -7,19 +7,27 @@
 
 namespace SprykerTest\Zed\Configuration\Business;
 
+use ArrayObject;
 use Codeception\Test\Unit;
 use Generated\Shared\Transfer\ConfigurationValueCollectionRequestTransfer;
+use Generated\Shared\Transfer\ConfigurationValueCollectionResponseTransfer;
 use Generated\Shared\Transfer\ConfigurationValueDeletionTransfer;
+use Generated\Shared\Transfer\ConfigurationValueRequestTransfer;
 use Generated\Shared\Transfer\ConfigurationValueTransfer;
 use Orm\Zed\Configuration\Persistence\SpyConfigurationValue;
 use Orm\Zed\Configuration\Persistence\SpyConfigurationValueQuery;
+use ReflectionProperty;
+use RuntimeException;
 use Spryker\Service\UtilEncryption\UtilEncryptionServiceInterface;
 use Spryker\Service\UtilSanitizeXss\UtilSanitizeXssServiceInterface;
 use Spryker\Shared\Configuration\ConfigurationConfig as SprykerConfigurationConfig;
+use Spryker\Shared\Configuration\Reader\AbstractConfigurationValueResolver;
+use Spryker\Zed\Configuration\Business\Cache\ConfigurationCacheManager;
 use Spryker\Zed\Configuration\Business\ConfigurationBusinessFactory;
 use Spryker\Zed\Configuration\Business\ConfigurationFacade;
 use Spryker\Zed\Configuration\ConfigurationConfig;
 use Spryker\Zed\Configuration\ConfigurationDependencyProvider;
+use Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationValuePostSavePluginInterface;
 use SprykerTest\Zed\Configuration\ConfigurationBusinessTester;
 
 /**
@@ -49,7 +57,21 @@ class SaveConfigurationValuesFacadeTest extends Unit
 
     protected const string STORED_MODEL = 'model-small';
 
+    protected const string KEY_ITEMS_PER_PAGE = 'catalog:general:display:items_per_page';
+
+    protected const string DEFAULT_ITEMS_PER_PAGE = '12';
+
     protected ConfigurationBusinessTester $tester;
+
+    protected function _before(): void
+    {
+        $this->clearStaticCaches();
+    }
+
+    protected function _after(): void
+    {
+        $this->clearStaticCaches();
+    }
 
     public function testSaveConfigurationValuesSuccessfullyPersistsValidValues(): void
     {
@@ -79,6 +101,114 @@ class SaveConfigurationValuesFacadeTest extends Unit
 
         $this->assertNotNull($savedEntity);
         $this->assertSame('24', $savedEntity->getValue());
+    }
+
+    public function testSaveConfigurationValuesMakesTheSavedValueVisibleToTheNextReadInTheSameProcess(): void
+    {
+        // Arrange
+        $facade = $this->createFacade();
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '24'));
+        $valueBeforeSave = $facade->getConfigurationValue($this->createItemsPerPageValueRequest());
+
+        // Act
+        $configurationValueCollectionResponseTransfer = $facade->saveConfigurationValues(
+            $this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '48'),
+        );
+
+        // Assert
+        $this->assertTrue($configurationValueCollectionResponseTransfer->getIsSuccess());
+        $this->assertSame('24', (string)$valueBeforeSave);
+        $this->assertSame('48', (string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+    }
+
+    public function testSaveConfigurationValuesMakesTheSavedValueVisibleToTheNextReadWhenTheCacheIsEnabled(): void
+    {
+        // Arrange
+        $facade = $this->createFacade(null, [], true);
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '24'));
+        $valueBeforeSave = $facade->getConfigurationValue($this->createItemsPerPageValueRequest());
+
+        // Act
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '48'));
+
+        // Assert
+        $this->assertSame('24', (string)$valueBeforeSave);
+        $this->assertSame('48', (string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+    }
+
+    public function testSaveConfigurationValuesClearsTheCachesWhenAPostSavePluginThrows(): void
+    {
+        // Arrange
+        $valuesReadByPostSavePlugin = new ArrayObject();
+        $readingPostSavePluginMock = $this->createMock(ConfigurationValuePostSavePluginInterface::class);
+        $throwingPostSavePluginMock = $this->createMock(ConfigurationValuePostSavePluginInterface::class);
+        $facade = $this->createFacade(null, [$readingPostSavePluginMock, $throwingPostSavePluginMock], true);
+        $readingPostSavePluginMock->method('postSave')->willReturnCallback(
+            function (ConfigurationValueCollectionResponseTransfer $configurationValueCollectionResponseTransfer) use ($facade, $valuesReadByPostSavePlugin): ConfigurationValueCollectionResponseTransfer {
+                $valuesReadByPostSavePlugin->append((string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+
+                return $configurationValueCollectionResponseTransfer;
+            },
+        );
+        $this->createConfigurationValueEntity(static::KEY_ITEMS_PER_PAGE, static::SCOPE_GLOBAL, '24');
+        $throwingPostSavePluginMock->method('postSave')->willThrowException(new RuntimeException());
+
+        // Act
+        try {
+            $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '48'));
+            $this->fail('The save does not throw the exception of the post-save plugin again.');
+        } catch (RuntimeException) {
+            SpyConfigurationValueQuery::create()
+                ->filterBySettingKey(static::KEY_ITEMS_PER_PAGE)
+                ->filterByScope(static::SCOPE_GLOBAL)
+                ->update(['Value' => '24']);
+        }
+
+        // Assert
+        $this->assertSame(['48'], $valuesReadByPostSavePlugin->getArrayCopy());
+        $this->assertSame('24', (string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+    }
+
+    public function testSaveConfigurationValuesMakesTheDefaultValueVisibleToTheNextReadAfterTheDeletion(): void
+    {
+        // Arrange
+        $facade = $this->createFacade();
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '24'));
+        $valueBeforeDeletion = $facade->getConfigurationValue($this->createItemsPerPageValueRequest());
+        $configurationValueCollectionRequestTransfer = (new ConfigurationValueCollectionRequestTransfer())->addDeletionKey(
+            (new ConfigurationValueDeletionTransfer())
+                ->setSettingKey(static::KEY_ITEMS_PER_PAGE)
+                ->setScope(static::SCOPE_GLOBAL),
+        );
+
+        // Act
+        $facade->saveConfigurationValues($configurationValueCollectionRequestTransfer);
+
+        // Assert
+        $this->assertSame('24', (string)$valueBeforeDeletion);
+        $this->assertSame(static::DEFAULT_ITEMS_PER_PAGE, (string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+    }
+
+    public function testSaveConfigurationValuesMakesTheSavedValueVisibleToThePostSavePlugins(): void
+    {
+        // Arrange
+        $valuesReadByPostSavePlugin = new ArrayObject();
+        $configurationValuePostSavePluginMock = $this->createMock(ConfigurationValuePostSavePluginInterface::class);
+        $facade = $this->createFacade(null, [$configurationValuePostSavePluginMock]);
+        $configurationValuePostSavePluginMock->method('postSave')->willReturnCallback(
+            function (ConfigurationValueCollectionResponseTransfer $configurationValueCollectionResponseTransfer) use ($facade, $valuesReadByPostSavePlugin): ConfigurationValueCollectionResponseTransfer {
+                $valuesReadByPostSavePlugin->append((string)$facade->getConfigurationValue($this->createItemsPerPageValueRequest()));
+
+                return $configurationValueCollectionResponseTransfer;
+            },
+        );
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '24'));
+
+        // Act
+        $facade->saveConfigurationValues($this->createSingleValueRequest(static::KEY_ITEMS_PER_PAGE, '48'));
+
+        // Assert
+        $this->assertSame(['24', '48'], $valuesReadByPostSavePlugin->getArrayCopy());
     }
 
     public function testSaveConfigurationValuesRejectsInvalidEmail(): void
@@ -431,8 +561,14 @@ class SaveConfigurationValuesFacadeTest extends Unit
         $this->assertSame('any-value', $savedEntity->getValue());
     }
 
-    protected function createFacade(?UtilSanitizeXssServiceInterface $sanitizeXssService = null): ConfigurationFacade
-    {
+    /**
+     * @param array<\Spryker\Zed\ConfigurationExtension\Dependency\Plugin\ConfigurationValuePostSavePluginInterface> $postSavePlugins
+     */
+    protected function createFacade(
+        ?UtilSanitizeXssServiceInterface $sanitizeXssService = null,
+        array $postSavePlugins = [],
+        bool $isCacheEnabled = false,
+    ): ConfigurationFacade {
         $schemaFilePath = __DIR__ . '/../_data/test-schema.php';
 
         $configMock = $this->createMock(ConfigurationConfig::class);
@@ -440,13 +576,13 @@ class SaveConfigurationValuesFacadeTest extends Unit
         $configMock->method('getCoreConfigSchemaPattens')->willReturn([]);
         $configMock->method('getProjectConfigSchemaPattens')->willReturn([]);
         $configMock->method('getSharedModuleConfig')->willReturn($this->createSharedConfigMock($schemaFilePath));
-        $configMock->method('isCacheEnabled')->willReturn(false);
+        $configMock->method('isCacheEnabled')->willReturn($isCacheEnabled);
 
         $factory = new ConfigurationBusinessFactory();
         $factory->setConfig($configMock);
 
         $this->tester->setDependency(ConfigurationDependencyProvider::PLUGINS_CONFIGURATION_VALUE_PRE_SAVE, []);
-        $this->tester->setDependency(ConfigurationDependencyProvider::PLUGINS_CONFIGURATION_VALUE_POST_SAVE, []);
+        $this->tester->setDependency(ConfigurationDependencyProvider::PLUGINS_CONFIGURATION_VALUE_POST_SAVE, $postSavePlugins);
         $this->tester->setDependency(ConfigurationDependencyProvider::SERVICE_UTIL_ENCRYPTION, $this->createMock(UtilEncryptionServiceInterface::class));
         $this->tester->setDependency(ConfigurationDependencyProvider::SERVICE_UTIL_SANITIZE_XSS, $sanitizeXssService ?? $this->createDefaultSanitizeXssServiceMock());
 
@@ -489,6 +625,18 @@ class SaveConfigurationValuesFacadeTest extends Unit
                     ->setScope(static::SCOPE_GLOBAL)
                     ->setValue($value),
             );
+    }
+
+    protected function clearStaticCaches(): void
+    {
+        (new ReflectionProperty(AbstractConfigurationValueResolver::class, 'settingCache'))->setValue(null, null);
+        (new ReflectionProperty(AbstractConfigurationValueResolver::class, 'resolvedValueCache'))->setValue(null, []);
+        (new ConfigurationCacheManager())->clearAll();
+    }
+
+    protected function createItemsPerPageValueRequest(): ConfigurationValueRequestTransfer
+    {
+        return (new ConfigurationValueRequestTransfer())->setKey(static::KEY_ITEMS_PER_PAGE);
     }
 
     protected function findStoredValue(string $settingKey): ?string

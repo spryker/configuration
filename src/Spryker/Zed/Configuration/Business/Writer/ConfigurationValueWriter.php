@@ -20,6 +20,7 @@ use Spryker\Zed\Configuration\Business\Schema\ConfigurationSchemaProviderInterfa
 use Spryker\Zed\Configuration\Business\Validator\ConfigurationValueValidatorInterface;
 use Spryker\Zed\Configuration\Persistence\ConfigurationEntityManagerInterface;
 use Spryker\Zed\Kernel\Persistence\EntityManager\TransactionTrait;
+use Throwable;
 
 class ConfigurationValueWriter implements ConfigurationValueWriterInterface
 {
@@ -45,9 +46,15 @@ class ConfigurationValueWriter implements ConfigurationValueWriterInterface
     public function saveConfigurationValues(
         ConfigurationValueCollectionRequestTransfer $configurationValueCollectionRequestTransfer,
     ): ConfigurationValueCollectionResponseTransfer {
-        return $this->getTransactionHandler()->handleTransaction(function () use ($configurationValueCollectionRequestTransfer) {
-            return $this->executeSaveConfigurationValuesTransaction($configurationValueCollectionRequestTransfer);
-        });
+        try {
+            return $this->getTransactionHandler()->handleTransaction(function () use ($configurationValueCollectionRequestTransfer) {
+                return $this->executeSaveConfigurationValuesTransaction($configurationValueCollectionRequestTransfer);
+            });
+        } catch (Throwable $throwable) {
+            $this->cacheManager->clearAll();
+
+            throw $throwable;
+        }
     }
 
     protected function executeSaveConfigurationValuesTransaction(

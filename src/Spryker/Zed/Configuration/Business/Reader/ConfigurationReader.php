@@ -76,6 +76,11 @@ class ConfigurationReader extends AbstractConfigurationValueResolver implements 
         return $configurationSettingCollectionTransfer;
     }
 
+    protected function isResolvedValueCacheEnabled(): bool
+    {
+        return false;
+    }
+
     protected function fetchRawValue(string $key, string $scope, ?string $scopeIdentifier = null): ?string
     {
         if (!$this->config->isCacheEnabled()) {

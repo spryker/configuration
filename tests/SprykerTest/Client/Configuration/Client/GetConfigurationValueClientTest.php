@@ -184,6 +184,29 @@ class GetConfigurationValueClientTest extends Unit
         $this->assertSame(static::STORED_GLOBAL_COLOR, $result);
     }
 
+    public function testGetConfigurationValueReturnsTheResolvedValueOfTheFirstReadWithoutASecondStorageRead(): void
+    {
+        // Arrange
+        $storageClientMock = $this->createMock(StorageClientInterface::class);
+        $storageClientMock->expects($this->once())
+            ->method('get')
+            ->willReturn([static::SETTING_KEY_MAIN_COLOR => static::STORED_GLOBAL_COLOR]);
+        $this->tester->mockFactoryMethod(
+            'createConfigurationStorageReader',
+            $this->createStorageReader(static::TEST_SETTINGS_MAP, [], [], $storageClientMock),
+        );
+        $requestTransfer = (new ConfigurationValueRequestTransfer())->setKey(static::SETTING_KEY_MAIN_COLOR);
+        $firstValue = $this->tester->getClient()->getConfigurationValue($requestTransfer);
+        (new ReflectionProperty(ConfigurationStorageReader::class, 'storageDataCache'))->setValue(null, []);
+
+        // Act
+        $secondValue = $this->tester->getClient()->getConfigurationValue($requestTransfer);
+
+        // Assert
+        $this->assertSame(static::STORED_GLOBAL_COLOR, $firstValue);
+        $this->assertSame(static::STORED_GLOBAL_COLOR, $secondValue);
+    }
+
     protected function clearStaticCaches(): void
     {
         $settingCache = new ReflectionProperty(AbstractConfigurationValueResolver::class, 'settingCache');
@@ -221,6 +244,7 @@ class GetConfigurationValueClientTest extends Unit
         array $settingsMap,
         array $globalStorageData,
         array $storeStorageData,
+        ?StorageClientInterface $storageClient = null,
     ): ConfigurationReaderInterface {
         $sharedConfigMock = $this->createMock(SprykerConfigurationConfig::class);
         $sharedConfigMock->method('getScopeHierarchy')->willReturn([
@@ -252,7 +276,7 @@ class GetConfigurationValueClientTest extends Unit
             $sharedConfigMock,
             $schemaReaderMock,
             $this->createMock(ConfigurationValueEncryptorInterface::class),
-            $storageClientMock,
+            $storageClient ?? $storageClientMock,
             $syncServiceMock,
             [],
         );

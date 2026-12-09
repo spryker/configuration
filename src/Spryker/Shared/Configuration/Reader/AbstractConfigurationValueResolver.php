@@ -87,31 +87,45 @@ abstract class AbstractConfigurationValueResolver implements ConfigurationValueR
         $scopeContextMapping = $this->mapScopeContextTransfers($scopeContextTransfers);
         $scopeHashedKey = $key . '|' . implode('|', $scopeContextMapping);
 
-        if (isset(static::$resolvedValueCache[$scopeHashedKey])) {
+        if ($this->isResolvedValueCacheEnabled() && isset(static::$resolvedValueCache[$scopeHashedKey])) {
             return static::$resolvedValueCache[$scopeHashedKey];
         }
 
+        $resolvedValue = $this->resolveUncachedConfigurationValue($key, $scopeContextTransfers, $scopeContextMapping);
+
+        if ($this->isResolvedValueCacheEnabled()) {
+            static::$resolvedValueCache[$scopeHashedKey] = $resolvedValue;
+        }
+
+        return $resolvedValue;
+    }
+
+    protected function isResolvedValueCacheEnabled(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @param array<\Generated\Shared\Transfer\ConfigurationScopeTransfer> $scopeContextTransfers
+     * @param array<string, string|null> $scopeContextMapping
+     */
+    protected function resolveUncachedConfigurationValue(string $key, array $scopeContextTransfers, array $scopeContextMapping): mixed
+    {
         $setting = $this->findConfigurationSetting($key);
 
         if (!$setting) {
-            static::$resolvedValueCache[$scopeHashedKey] = null;
-
-            return static::$resolvedValueCache[$scopeHashedKey];
+            return null;
         }
 
         $highestScope = $this->findHighestScope($scopeContextMapping);
 
         if (!$scopeContextTransfers) {
-            $value = $this->fetchRawValue($key, $highestScope) ?? $setting->getDefaultValue();
-            static::$resolvedValueCache[$scopeHashedKey] = $this->formatValue($value, $setting);
-
-            return static::$resolvedValueCache[$scopeHashedKey];
+            return $this->formatValue($this->fetchRawValue($key, $highestScope) ?? $setting->getDefaultValue(), $setting);
         }
 
         $value = $this->findValueWithHierarchy($key, $scopeContextMapping, $highestScope) ?? $setting->getDefaultValue();
-        static::$resolvedValueCache[$scopeHashedKey] = $this->formatValue($value, $setting);
 
-        return static::$resolvedValueCache[$scopeHashedKey];
+        return $this->formatValue($value, $setting);
     }
 
     /**
